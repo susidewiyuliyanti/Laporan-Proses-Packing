@@ -6,8 +6,8 @@ const MAX_BODY_BYTES = 16 * 1024;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-// Fallback ephemeral key used only when neither SESSION_SECRET nor ACCESS_CODE is set
-const EPHEMERAL_FALLBACK_KEY = crypto.getRandomValues(new Uint8Array(32));
+// Lazily initialized inside request handlers (Cloudflare Workers disallows crypto.getRandomValues in global scope)
+let ephemeralFallbackKey: Uint8Array | null = null;
 
 export interface EdgeEnv {
   ACCESS_CODE?: string;
@@ -127,7 +127,10 @@ async function getSigningKeyBytes(env: EdgeEnv): Promise<Uint8Array> {
       'paud-session-signing-key-v1'
     );
   }
-  return EPHEMERAL_FALLBACK_KEY;
+  if (!ephemeralFallbackKey) {
+    ephemeralFallbackKey = crypto.getRandomValues(new Uint8Array(32));
+  }
+  return ephemeralFallbackKey;
 }
 
 export async function deriveEdgeSyncKey(env: EdgeEnv): Promise<string | null> {
