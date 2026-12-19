@@ -7,7 +7,15 @@
       "properties": {
         "kecamatan": {
           "type": "string",
-          "enum": ["Bengalon", "Sangatta Selatan", "Sangatta Utara"],
+          "enum": [
+            "Bengalon",
+            "Sangatta Selatan",
+            "Sangatta Utara",
+            "Muara Wahau",
+            "Rantau Pulung",
+            "Telen",
+            "Teluk Pandan"
+          ],
           "description": "District name of the school."
         },
         "checkedRecordIds": {

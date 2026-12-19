@@ -44,13 +44,13 @@ const RAW_KECAMATAN_RECAP: RawKecamatanRecap[] = [
   },
   {
     kecamatan: 'Muara Wahau',
-    hasSchoolDetail: false,
+    hasSchoolDetail: true,
     male: { S: 6, M: 53, L: 217, XL: 96, XXL: 18 },
     female: { S: 3, M: 64, L: 201, XL: 88, XXL: 14 },
   },
   {
     kecamatan: 'Rantau Pulung',
-    hasSchoolDetail: false,
+    hasSchoolDetail: true,
     male: { S: 2, M: 42, L: 106, XL: 136, XXL: 25 },
     female: { S: 1, M: 61, L: 79, XL: 134, XXL: 3 },
   },
@@ -80,13 +80,13 @@ const RAW_KECAMATAN_RECAP: RawKecamatanRecap[] = [
   },
   {
     kecamatan: 'Telen',
-    hasSchoolDetail: false,
+    hasSchoolDetail: true,
     male: { S: 22, M: 24, L: 42, XL: 22, XXL: 4 },
     female: { S: 20, M: 34, L: 32, XL: 24, XXL: 7 },
   },
   {
     kecamatan: 'Teluk Pandan',
-    hasSchoolDetail: false,
+    hasSchoolDetail: true,
     male: { S: 7, M: 42, L: 82, XL: 50, XXL: 4 },
     female: { S: 9, M: 52, L: 55, XL: 41, XXL: 0 },
   },

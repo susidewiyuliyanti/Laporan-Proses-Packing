@@ -19,7 +19,15 @@ service cloud.firestore {
     }
 
     function isValidKecamatan(val) {
-      return val is string && val in ['Bengalon', 'Sangatta Selatan', 'Sangatta Utara'];
+      return val is string && val in [
+        'Bengalon',
+        'Sangatta Selatan',
+        'Sangatta Utara',
+        'Muara Wahau',
+        'Rantau Pulung',
+        'Telen',
+        'Teluk Pandan'
+      ];
     }
 
     function isValidSyncGuard(data) {

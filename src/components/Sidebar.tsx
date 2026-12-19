@@ -82,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-slate-900 border-r border-slate-800 w-64">
+    <div className="flex h-full flex-col justify-between bg-slate-900 border-r border-slate-800 w-64 overflow-y-auto">
       <div>
         <div className="flex items-center justify-between h-16 px-5 border-b border-slate-800">
           <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">

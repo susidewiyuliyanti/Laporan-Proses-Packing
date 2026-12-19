@@ -106,7 +106,7 @@ export function subscribeSharedChecklists(
   const q = query(
     collection(db, COLLECTION_SCHOOLS),
     where('kecamatan', 'in', ALLOWED_KECAMATAN),
-    limit(200)
+    limit(300)
   );
 
   return onSnapshot(

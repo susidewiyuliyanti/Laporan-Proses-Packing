@@ -230,11 +230,9 @@ export const SizeSummaryView: React.FC<SizeSummaryViewProps> = ({
                     key={row.kecamatan}
                     onClick={() => {
                       if (
-                        row.kecamatan === 'Bengalon' ||
-                        row.kecamatan === 'Sangatta Selatan' ||
-                        row.kecamatan === 'Sangatta Utara'
+                        KECAMATAN_LIST.includes(row.kecamatan as Kecamatan)
                       ) {
-                        onSelectKecamatan(row.kecamatan);
+                        onSelectKecamatan(row.kecamatan as Kecamatan);
                       }
                     }}
                     className={`transition-colors ${
