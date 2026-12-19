@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "SchoolChecklist": {
+      "title": "SchoolChecklist",
+      "description": "Shared packing checklist state and metadata for a single PAUD school.",
+      "type": "object",
+      "properties": {
+        "kecamatan": {
+          "type": "string",
+          "enum": ["Bengalon", "Sangatta Selatan", "Sangatta Utara"],
+          "description": "District name of the school."
+        },
+        "checkedRecordIds": {
+          "type": "array",
+          "description": "List of checked uniform record IDs for this school (max 50 items)."
+        },
+        "penerima": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Packing officer name or initials."
+        },
+        "tanggal": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Packing date string (YYYY-MM-DD or empty)."
+        },
+        "catatan": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional packing note."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "lastProofId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Fresh atomic write proof document ID created in the same batch."
+        }
+      },
+      "required": [
+        "kecamatan",
+        "checkedRecordIds",
+        "penerima",
+        "tanggal",
+        "catatan",
+        "updatedAt",
+        "lastProofId"
+      ]
+    },
+    "SyncGuard": {
+      "title": "SyncGuard",
+      "description": "Write-once non-readable server-derived sync key SHA-256 digest.",
+      "type": "object",
+      "properties": {
+        "keyHash": {
+          "type": "string",
+          "description": "32-byte SHA-256 digest (stored as Firestore Bytes) of the server-issued sync key."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sync guard was initialized."
+        }
+      },
+      "required": ["keyHash", "createdAt"]
+    },
+    "WriteProof": {
+      "title": "WriteProof",
+      "description": "Write-only atomic proof document proving the caller holds the server-issued sync key.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$",
+          "description": "64-character hex sync key issued by /api/access/verify after validating ACCESS_CODE."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp matching the batch write."
+        }
+      },
+      "required": ["key", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/school_checklists/{schoolId}": {
+      "schema": { "$ref": "#/entities/SchoolChecklist" },
+      "description": "Publicly readable, proof-gated shared packing checklist documents (one per school, 135 total)."
+    },
+    "/sync_guard/{guardId}": {
+      "schema": { "$ref": "#/entities/SyncGuard" },
+      "description": "Non-readable write-once document storing the SHA-256 hash of the server-derived sync key."
+    },
+    "/write_proofs/{proofId}": {
+      "schema": { "$ref": "#/entities/WriteProof" },
+      "description": "Non-readable write-only atomic proofs created alongside every checklist mutation."
+    }
+  }
+}

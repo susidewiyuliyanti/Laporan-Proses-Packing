@@ -1,0 +1,6 @@
+{
+  "name": "Laporan Pengiriman Seragam PAUD",
+  "description": "Sistem laporan dan ceklis pengiriman seragam olahraga PAUD per sekolah lengkap dengan rincian ukuran, jumlah, laki-laki, dan perempuan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

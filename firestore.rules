@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidKecamatan(val) {
+      return val is string && val in ['Bengalon', 'Sangatta Selatan', 'Sangatta Utara'];
+    }
+
+    function isValidSyncGuard(data) {
+      return data.keys().hasAll(['keyHash', 'createdAt']) &&
+        data.keys().hasOnly(['keyHash', 'createdAt']) &&
+        data.keyHash is bytes &&
+        data.keyHash.size() == 32 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidWriteProof(data) {
+      return data.keys().hasAll(['key', 'createdAt']) &&
+        data.keys().hasOnly(['key', 'createdAt']) &&
+        data.key is string &&
+        data.key.size() == 64 &&
+        data.key.matches('^[a-f0-9]+$') &&
+        data.createdAt == request.time;
+    }
+
+    function isValidSchoolChecklist(data) {
+      return data.keys().hasAll([
+          'kecamatan',
+          'checkedRecordIds',
+          'penerima',
+          'tanggal',
+          'catatan',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        data.keys().hasOnly([
+          'kecamatan',
+          'checkedRecordIds',
+          'penerima',
+          'tanggal',
+          'catatan',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        isValidKecamatan(data.kecamatan) &&
+        data.checkedRecordIds is list &&
+        data.checkedRecordIds.size() <= 50 &&
+        (data.checkedRecordIds.size() == 0 || (
+          data.checkedRecordIds[0] is string &&
+          data.checkedRecordIds[0].size() <= 32
+        )) &&
+        data.penerima is string &&
+        data.penerima.size() <= 120 &&
+        data.tanggal is string &&
+        data.tanggal.size() <= 20 &&
+        data.catatan is string &&
+        data.catatan.size() <= 500 &&
+        data.updatedAt == request.time &&
+        isValidId(data.lastProofId);
+    }
+
+    function hasMatchingSyncKey(key) {
+      return (
+        exists(/databases/$(database)/documents/sync_guard/config) &&
+        hashing.sha256(key.toUtf8()) == get(/databases/$(database)/documents/sync_guard/config).data.keyHash
+      ) || (
+        !exists(/databases/$(database)/documents/sync_guard/config) &&
+        existsAfter(/databases/$(database)/documents/sync_guard/config) &&
+        hashing.sha256(key.toUtf8()) == getAfter(/databases/$(database)/documents/sync_guard/config).data.keyHash
+      );
+    }
+
+    function hasFreshWriteProof(proofId) {
+      return isValidId(proofId) &&
+        !exists(/databases/$(database)/documents/write_proofs/$(proofId)) &&
+        existsAfter(/databases/$(database)/documents/write_proofs/$(proofId));
+    }
+
+    // Write-once non-readable guard holding SHA-256 hash of server-derived sync key
+    match /sync_guard/{guardId} {
+      allow read, update, delete: if false;
+      allow create: if guardId == 'config' && isValidSyncGuard(incoming());
+    }
+
+    // Write-only atomic proofs verifying caller possesses the server-derived sync key
+    match /write_proofs/{proofId} {
+      allow read, update, delete: if false;
+      allow create: if isValidId(proofId) &&
+        isValidWriteProof(incoming()) &&
+        hasMatchingSyncKey(incoming().key);
+    }
+
+    // Shared school packing checklists: publicly readable, proof-gated writes
+    match /school_checklists/{schoolId} {
+      allow get: if isValidId(schoolId);
+      allow list: if isValidKecamatan(resource.data.kecamatan);
+      allow create: if isValidId(schoolId) &&
+        isValidSchoolChecklist(incoming()) &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow update: if isValidId(schoolId) &&
+        isValidSchoolChecklist(incoming()) &&
+        incoming().kecamatan == existing().kecamatan &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'checkedRecordIds',
+          'penerima',
+          'tanggal',
+          'catatan',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow delete: if false;
+    }
+  }
+}
