@@ -145,7 +145,7 @@ export const AccessCodeModal: React.FC<AccessCodeModalProps> = ({
           <div className="space-y-4">
             <div className="bg-amber-950/50 border border-amber-700/70 rounded-md px-3.5 py-3 text-xs text-amber-100 leading-relaxed">
               Tambahkan variabel <span className="font-mono font-semibold text-white">ACCESS_CODE</span> di menu{' '}
-              <span className="font-semibold text-white">Vercel → Settings → Environment Variables</span>, lalu lakukan{' '}
+              <span className="font-semibold text-white">Cloudflare Pages / Vercel → Settings → Environment Variables</span>, lalu lakukan{' '}
               <span className="font-semibold text-white">Redeploy</span> agar kode akses dapat diverifikasi.
             </div>
             <div className="flex justify-end">
