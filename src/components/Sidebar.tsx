@@ -7,12 +7,13 @@ import {
   Upload,
   RotateCcw,
   X,
+  Factory,
 } from 'lucide-react';
 import { KECAMATAN_LIST, Kecamatan } from '../data/uniformData';
 import { ChecklistStore, SchoolGroup } from '../types/delivery';
 import { formatNumber, getSchoolCheckSummary } from '../utils/aggregation';
 
-export type ActiveTab = 'schools' | 'summary' | 'items';
+export type ActiveTab = 'schools' | 'summary' | 'items' | 'production';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -60,6 +61,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'items',
       label: 'Rincian Item Lengkap',
       icon: <ListChecks className="h-4 w-4 shrink-0" />,
+    },
+    {
+      id: 'production',
+      label: 'Monitoring Proses',
+      icon: <Factory className="h-4 w-4 shrink-0" />,
     },
   ];
 

@@ -2,20 +2,24 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Menu, Download, Printer, Lock, ShieldCheck, KeyRound } from 'lucide-react';
 import { UNIFORM_RECORDS, Kecamatan } from './data/uniformData';
 import { KECAMATAN_RECAP_DATA } from './data/kecamatanRecap';
+import { PRODUCTION_STAGES, ProductionStageId, ProductionStageState, ProductionStatus } from './data/productionStages';
 import {
   buildSchoolGroups,
   exportBackupJson,
   exportItemsToCsv,
   exportKecamatanRecapToCsv,
+  exportProductionStagesToCsv,
   exportSchoolsToCsv,
 } from './utils/aggregation';
 import { useDeliveryChecklist } from './hooks/useDeliveryChecklist';
+import { useProductionStages } from './hooks/useProductionStages';
 import { fetchAccessStatus, lockAccess } from './services/accessAuth';
 import { Sidebar, ActiveTab } from './components/Sidebar';
 import { KpiStrip } from './components/KpiStrip';
 import { SchoolChecklistView } from './components/SchoolChecklistView';
 import { SizeSummaryView } from './components/SizeSummaryView';
 import { ItemDetailView } from './components/ItemDetailView';
+import { ProductionMonitoringView } from './components/ProductionMonitoringView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { AccessCodeModal } from './components/AccessCodeModal';
 import { ChecklistStore, SchoolDeliveryMeta, SchoolGroup } from './types/delivery';
@@ -33,6 +37,14 @@ export default function App() {
     resetAll,
     restoreStore,
   } = useDeliveryChecklist(allSchools);
+
+  const {
+    stages: productionStages,
+    syncError: productionSyncError,
+    savingStageId,
+    updateStage,
+    setStageStatus,
+  } = useProductionStages();
 
   const [canEdit, setCanEdit] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
@@ -106,10 +118,40 @@ export default function App() {
     restoreStore(incoming);
   };
 
+  const guardedUpdateStage = (
+    stageId: ProductionStageId,
+    patch: Partial<ProductionStageState>,
+    immediate?: boolean
+  ) => {
+    if (!canEdit) return;
+    updateStage(stageId, patch, immediate);
+  };
+
+  const guardedSetStageStatus = (
+    stageId: ProductionStageId,
+    status: ProductionStatus
+  ) => {
+    if (!canEdit) return;
+    setStageStatus(stageId, status);
+  };
+
   const scopedSchools = useMemo(
     () => allSchools.filter((s) => s.kecamatan === selectedKecamatan),
     [allSchools, selectedKecamatan]
   );
+
+  // Sum checked uniform qty (excluding buffer) to compare cleanly against 7,406 production target
+  const packedTotals = useMemo(() => {
+    let qty = 0;
+    let records = 0;
+    for (const rec of UNIFORM_RECORDS) {
+      if (store.checkedIds[rec.id]) {
+        qty += rec.jumlah;
+        records += 1;
+      }
+    }
+    return { qty, records };
+  }, [store.checkedIds]);
 
   const handleExportCsv = () => {
     if (activeTab === 'items') {
@@ -119,6 +161,8 @@ export default function App() {
       exportItemsToCsv(scopedItems, store.checkedIds, store.schoolMeta);
     } else if (activeTab === 'summary') {
       exportKecamatanRecapToCsv(KECAMATAN_RECAP_DATA);
+    } else if (activeTab === 'production') {
+      exportProductionStagesToCsv(productionStages, PRODUCTION_STAGES);
     } else {
       exportSchoolsToCsv(scopedSchools, store.checkedIds, store.schoolMeta);
     }
@@ -129,7 +173,12 @@ export default function App() {
       ? `Packing & Siap Kirim — Kec. ${selectedKecamatan}`
       : activeTab === 'summary'
       ? 'Rekapitulasi Data Kecamatan, Ukuran & Gender'
+      : activeTab === 'production'
+      ? 'Monitoring Proses Produksi Seragam PAUD'
       : `Rincian Item Lengkap — Kec. ${selectedKecamatan}`;
+
+  const activeSyncError =
+    activeTab === 'production' ? productionSyncError || syncError : syncError;
 
   return (
     <div className="min-h-screen flex bg-slate-950 text-slate-100">
@@ -222,16 +271,18 @@ export default function App() {
 
         {/* Main Content */}
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto space-y-5">
-          {syncError && (
+          {activeSyncError && (
             <div className="no-print bg-red-950/60 border border-red-700/70 rounded-lg px-4 py-2.5 text-xs text-red-200">
-              {syncError}
+              {activeSyncError}
             </div>
           )}
 
           {/* Print Header (visible only when printing full report) */}
           <div className="hidden print:block border-b-2 border-slate-900 pb-3 mb-4">
             <h1 className="text-lg font-bold text-slate-900">
-              Laporan Packing &amp; Siap Kirim Seragam Olahraga PAUD — Kec. {selectedKecamatan}
+              {activeTab === 'production'
+                ? 'Laporan Monitoring Proses Produksi Seragam Olahraga PAUD'
+                : `Laporan Packing & Siap Kirim Seragam Olahraga PAUD — Kec. ${selectedKecamatan}`}
             </h1>
             <p className="text-xs text-slate-600 mt-0.5">
               Dicetak pada {new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}
@@ -239,11 +290,13 @@ export default function App() {
           </div>
 
           <div className="space-y-6">
-            <KpiStrip
-              schools={scopedSchools}
-              checkedIds={store.checkedIds}
-              scopeLabel={`Kec. ${selectedKecamatan}`}
-            />
+            {activeTab !== 'production' && (
+              <KpiStrip
+                schools={scopedSchools}
+                checkedIds={store.checkedIds}
+                scopeLabel={`Kec. ${selectedKecamatan}`}
+              />
+            )}
 
             {activeTab === 'schools' && (
               <SchoolChecklistView
@@ -279,6 +332,20 @@ export default function App() {
                 onSelectKecamatan={setSelectedKecamatan}
                 onToggleRecord={guardedToggleRecord}
                 onBatchSetRecords={guardedBatchSetRecords}
+              />
+            )}
+
+            {activeTab === 'production' && (
+              <ProductionMonitoringView
+                stages={productionStages}
+                canEdit={canEdit}
+                savingStageId={savingStageId}
+                packedQtyTotal={packedTotals.qty}
+                packedRecordsTotal={packedTotals.records}
+                totalRecordsCount={UNIFORM_RECORDS.length}
+                onUpdateStage={guardedUpdateStage}
+                onSetStageStatus={guardedSetStageStatus}
+                onRequestUnlock={() => setAccessModalOpen(true)}
               />
             )}
           </div>

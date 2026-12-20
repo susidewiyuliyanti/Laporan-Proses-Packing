@@ -96,12 +96,97 @@
         }
       },
       "required": ["key", "createdAt"]
+    },
+    "ProductionStage": {
+      "title": "ProductionStage",
+      "description": "Shared production monitoring stage state from material preparation through packaging.",
+      "type": "object",
+      "properties": {
+        "stageId": {
+          "type": "string",
+          "enum": [
+            "persiapan_bahan",
+            "cutting",
+            "sablon_bordir",
+            "jahit",
+            "obras",
+            "finishing_qc",
+            "pengemasan"
+          ],
+          "description": "Identifier of the production stage matching the document ID."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["belum", "proses", "selesai"],
+          "description": "Current workflow status of the stage."
+        },
+        "completedQty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Completed garment quantity in pieces."
+        },
+        "targetQty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "description": "Target garment quantity in pieces."
+        },
+        "pic": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Person in charge or workshop team name."
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Stage start date (YYYY-MM-DD or empty)."
+        },
+        "targetDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Stage target completion date (YYYY-MM-DD or empty)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional progress note or blocker."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "lastProofId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Fresh atomic write proof document ID created in the same batch."
+        }
+      },
+      "required": [
+        "stageId",
+        "status",
+        "completedQty",
+        "targetQty",
+        "pic",
+        "startDate",
+        "targetDate",
+        "note",
+        "updatedAt",
+        "lastProofId"
+      ]
     }
   },
   "firestore": {
     "/school_checklists/{schoolId}": {
       "schema": { "$ref": "#/entities/SchoolChecklist" },
-      "description": "Publicly readable, proof-gated shared packing checklist documents (one per school, 135 total)."
+      "description": "Publicly readable, proof-gated shared packing checklist documents (one per school, 181 total)."
+    },
+    "/production_stages/{stageId}": {
+      "schema": { "$ref": "#/entities/ProductionStage" },
+      "description": "Publicly readable, proof-gated garment production monitoring stages (7 stages total)."
     },
     "/sync_guard/{guardId}": {
       "schema": { "$ref": "#/entities/SyncGuard" },
@@ -109,7 +194,7 @@
     },
     "/write_proofs/{proofId}": {
       "schema": { "$ref": "#/entities/WriteProof" },
-      "description": "Non-readable write-only atomic proofs created alongside every checklist mutation."
+      "description": "Non-readable write-only atomic proofs created alongside every mutation."
     }
   }
 }

@@ -374,3 +374,82 @@ export function exportKecamatanRecapToCsv(
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export function exportProductionStagesToCsv(
+  stages: Record<
+    string,
+    {
+      status: string;
+      completedQty: number;
+      targetQty: number;
+      pic: string;
+      startDate: string;
+      targetDate: string;
+      note: string;
+      updatedAt: string;
+    }
+  >,
+  definitions: Array<{ id: string; order: number; label: string }>
+): void {
+  const statusLabels: Record<string, string> = {
+    belum: 'Belum Mulai',
+    proses: 'Sedang Proses',
+    selesai: 'Selesai',
+  };
+
+  const headers = [
+    'No',
+    'Tahap Produksi',
+    'Status',
+    'Selesai (pcs)',
+    'Target (pcs)',
+    'Progres (%)',
+    'PIC',
+    'Tanggal Mulai',
+    'Target Selesai',
+    'Catatan',
+    'Terakhir Diperbarui',
+  ];
+
+  const rows = definitions.map((def) => {
+    const s = stages[def.id];
+    const pct =
+      s.status === 'selesai'
+        ? 100
+        : s.targetQty > 0
+        ? Math.min(100, Math.max(0, Math.round((s.completedQty / s.targetQty) * 100)))
+        : 0;
+    return [
+      def.order,
+      def.label,
+      statusLabels[s.status] || s.status,
+      s.completedQty,
+      s.targetQty,
+      pct,
+      s.pic || '',
+      s.startDate || '',
+      s.targetDate || '',
+      s.note || '',
+      s.updatedAt || '',
+    ];
+  });
+
+  const csvContent =
+    '\uFEFF' +
+    [headers, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `monitoring-proses-produksi-seragam-paud-${new Date()
+    .toISOString()
+    .slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+

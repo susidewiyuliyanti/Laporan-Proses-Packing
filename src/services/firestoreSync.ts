@@ -43,14 +43,14 @@ export function toFirestoreSchoolId(schoolId: string): string {
     .slice(0, 120);
 }
 
-function generateProofId(): string {
+export function generateProofId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `pf-${crypto.randomUUID()}`;
   }
   return `pf-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-async function sha256Bytes(text: string): Promise<Bytes> {
+export async function sha256Bytes(text: string): Promise<Bytes> {
   const encoded = new TextEncoder().encode(text);
   const digest = await crypto.subtle.digest('SHA-256', encoded);
   return Bytes.fromUint8Array(new Uint8Array(digest));
@@ -72,7 +72,7 @@ function sanitizeRecordIds(ids: string[]): string[] {
   return uniq.slice(0, MAX_CHECKED_IDS);
 }
 
-function formatUpdatedAt(raw: unknown): string {
+export function formatUpdatedAt(raw: unknown): string {
   if (raw instanceof Timestamp) {
     return raw.toDate().toISOString();
   }
@@ -82,7 +82,7 @@ function formatUpdatedAt(raw: unknown): string {
   return '';
 }
 
-function isPermissionDeniedError(err: unknown): boolean {
+export function isPermissionDeniedError(err: unknown): boolean {
   if (typeof err === 'object' && err !== null && 'code' in err) {
     return (err as { code?: unknown }).code === 'permission-denied';
   }

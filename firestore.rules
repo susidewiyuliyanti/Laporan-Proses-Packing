@@ -114,6 +114,68 @@ service cloud.firestore {
         hasMatchingSyncKey(incoming().key);
     }
 
+    function isValidProductionStageId(val) {
+      return val is string && val in [
+        'persiapan_bahan',
+        'cutting',
+        'sablon_bordir',
+        'jahit',
+        'obras',
+        'finishing_qc',
+        'pengemasan'
+      ];
+    }
+
+    function isValidProductionStatus(val) {
+      return val is string && val in ['belum', 'proses', 'selesai'];
+    }
+
+    function isValidProductionStage(data, stageId) {
+      return data.keys().hasAll([
+          'stageId',
+          'status',
+          'completedQty',
+          'targetQty',
+          'pic',
+          'startDate',
+          'targetDate',
+          'note',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        data.keys().hasOnly([
+          'stageId',
+          'status',
+          'completedQty',
+          'targetQty',
+          'pic',
+          'startDate',
+          'targetDate',
+          'note',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        isValidProductionStageId(data.stageId) &&
+        data.stageId == stageId &&
+        isValidProductionStatus(data.status) &&
+        data.completedQty is int &&
+        data.completedQty >= 0 &&
+        data.completedQty <= 100000 &&
+        data.targetQty is int &&
+        data.targetQty >= 1 &&
+        data.targetQty <= 100000 &&
+        data.pic is string &&
+        data.pic.size() <= 120 &&
+        data.startDate is string &&
+        data.startDate.size() <= 20 &&
+        data.targetDate is string &&
+        data.targetDate.size() <= 20 &&
+        data.note is string &&
+        data.note.size() <= 500 &&
+        data.updatedAt == request.time &&
+        isValidId(data.lastProofId);
+    }
+
     // Shared school packing checklists: publicly readable, proof-gated writes
     match /school_checklists/{schoolId} {
       allow get: if isValidId(schoolId);
@@ -129,6 +191,31 @@ service cloud.firestore {
           'penerima',
           'tanggal',
           'catatan',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow delete: if false;
+    }
+
+    // Shared production process monitoring: publicly readable, proof-gated writes
+    match /production_stages/{stageId} {
+      allow get: if isValidProductionStageId(stageId);
+      allow list: if isValidProductionStatus(resource.data.status);
+      allow create: if isValidProductionStageId(stageId) &&
+        isValidProductionStage(incoming(), stageId) &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow update: if isValidProductionStageId(stageId) &&
+        isValidProductionStage(incoming(), stageId) &&
+        incoming().stageId == existing().stageId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'completedQty',
+          'targetQty',
+          'pic',
+          'startDate',
+          'targetDate',
+          'note',
           'updatedAt',
           'lastProofId'
         ]) &&
