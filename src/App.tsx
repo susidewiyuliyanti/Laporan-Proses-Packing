@@ -3,16 +3,19 @@ import { Menu, Download, Printer, Lock, ShieldCheck, KeyRound } from 'lucide-rea
 import { UNIFORM_RECORDS, Kecamatan } from './data/uniformData';
 import { KECAMATAN_RECAP_DATA } from './data/kecamatanRecap';
 import { PRODUCTION_STAGES, ProductionStageId, ProductionStageState, ProductionStatus } from './data/productionStages';
+import { PieceworkLog, PieceworkLogInput, PieceworkWorker, PieceworkWorkerInput } from './data/piecework';
 import {
   buildSchoolGroups,
   exportBackupJson,
   exportItemsToCsv,
   exportKecamatanRecapToCsv,
+  exportPieceworkLogsToCsv,
   exportProductionStagesToCsv,
   exportSchoolsToCsv,
 } from './utils/aggregation';
 import { useDeliveryChecklist } from './hooks/useDeliveryChecklist';
 import { useProductionStages } from './hooks/useProductionStages';
+import { usePiecework } from './hooks/usePiecework';
 import { fetchAccessStatus, lockAccess } from './services/accessAuth';
 import { Sidebar, ActiveTab } from './components/Sidebar';
 import { KpiStrip } from './components/KpiStrip';
@@ -20,6 +23,7 @@ import { SchoolChecklistView } from './components/SchoolChecklistView';
 import { SizeSummaryView } from './components/SizeSummaryView';
 import { ItemDetailView } from './components/ItemDetailView';
 import { ProductionMonitoringView } from './components/ProductionMonitoringView';
+import { PieceworkView } from './components/PieceworkView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { AccessCodeModal } from './components/AccessCodeModal';
 import { ChecklistStore, SchoolDeliveryMeta, SchoolGroup } from './types/delivery';
@@ -45,6 +49,20 @@ export default function App() {
     updateStage,
     setStageStatus,
   } = useProductionStages();
+
+  const {
+    workers: pieceworkWorkers,
+    logs: pieceworkLogs,
+    syncError: pieceworkSyncError,
+    isSaving: pieceworkSaving,
+    addWorker,
+    editWorker,
+    deleteWorker,
+    addLog,
+    editLog,
+    toggleLogPayment,
+    deleteLog,
+  } = usePiecework();
 
   const [canEdit, setCanEdit] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
@@ -135,6 +153,47 @@ export default function App() {
     setStageStatus(stageId, status);
   };
 
+  const guardedAddWorker = async (input: PieceworkWorkerInput): Promise<boolean> => {
+    if (!canEdit) return false;
+    return addWorker(input);
+  };
+
+  const guardedEditWorker = async (
+    workerId: string,
+    input: PieceworkWorkerInput
+  ): Promise<boolean> => {
+    if (!canEdit) return false;
+    return editWorker(workerId, input);
+  };
+
+  const guardedDeleteWorker = async (worker: PieceworkWorker): Promise<boolean> => {
+    if (!canEdit) return false;
+    return deleteWorker(worker);
+  };
+
+  const guardedAddLog = async (input: PieceworkLogInput): Promise<boolean> => {
+    if (!canEdit) return false;
+    return addLog(input);
+  };
+
+  const guardedEditLog = async (
+    logId: string,
+    input: PieceworkLogInput
+  ): Promise<boolean> => {
+    if (!canEdit) return false;
+    return editLog(logId, input);
+  };
+
+  const guardedToggleLogPayment = async (log: PieceworkLog): Promise<boolean> => {
+    if (!canEdit) return false;
+    return toggleLogPayment(log);
+  };
+
+  const guardedDeleteLog = async (log: PieceworkLog): Promise<boolean> => {
+    if (!canEdit) return false;
+    return deleteLog(log);
+  };
+
   const scopedSchools = useMemo(
     () => allSchools.filter((s) => s.kecamatan === selectedKecamatan),
     [allSchools, selectedKecamatan]
@@ -163,6 +222,8 @@ export default function App() {
       exportKecamatanRecapToCsv(KECAMATAN_RECAP_DATA);
     } else if (activeTab === 'production') {
       exportProductionStagesToCsv(productionStages, PRODUCTION_STAGES);
+    } else if (activeTab === 'piecework') {
+      exportPieceworkLogsToCsv(pieceworkLogs);
     } else {
       exportSchoolsToCsv(scopedSchools, store.checkedIds, store.schoolMeta);
     }
@@ -175,10 +236,16 @@ export default function App() {
       ? 'Rekapitulasi Data Kecamatan, Ukuran & Gender'
       : activeTab === 'production'
       ? 'Monitoring Proses Produksi Seragam PAUD'
+      : activeTab === 'piecework'
+      ? 'Data Pekerja Borongan & In / Out Pekerjaan'
       : `Rincian Item Lengkap — Kec. ${selectedKecamatan}`;
 
   const activeSyncError =
-    activeTab === 'production' ? productionSyncError || syncError : syncError;
+    activeTab === 'production'
+      ? productionSyncError || syncError
+      : activeTab === 'piecework'
+      ? pieceworkSyncError || syncError
+      : syncError;
 
   return (
     <div className="min-h-screen flex bg-slate-950 text-slate-100">
@@ -282,6 +349,8 @@ export default function App() {
             <h1 className="text-lg font-bold text-slate-900">
               {activeTab === 'production'
                 ? 'Laporan Monitoring Proses Produksi Seragam Olahraga PAUD'
+                : activeTab === 'piecework'
+                ? 'Laporan Data Pekerja Borongan & In / Out Pekerjaan'
                 : `Laporan Packing & Siap Kirim Seragam Olahraga PAUD — Kec. ${selectedKecamatan}`}
             </h1>
             <p className="text-xs text-slate-600 mt-0.5">
@@ -290,7 +359,7 @@ export default function App() {
           </div>
 
           <div className="space-y-6">
-            {activeTab !== 'production' && (
+            {activeTab !== 'production' && activeTab !== 'piecework' && (
               <KpiStrip
                 schools={scopedSchools}
                 checkedIds={store.checkedIds}
@@ -345,6 +414,23 @@ export default function App() {
                 totalRecordsCount={UNIFORM_RECORDS.length}
                 onUpdateStage={guardedUpdateStage}
                 onSetStageStatus={guardedSetStageStatus}
+                onRequestUnlock={() => setAccessModalOpen(true)}
+              />
+            )}
+
+            {activeTab === 'piecework' && (
+              <PieceworkView
+                workers={pieceworkWorkers}
+                logs={pieceworkLogs}
+                canEdit={canEdit}
+                isSaving={pieceworkSaving}
+                onAddWorker={guardedAddWorker}
+                onEditWorker={guardedEditWorker}
+                onDeleteWorker={guardedDeleteWorker}
+                onAddLog={guardedAddLog}
+                onEditLog={guardedEditLog}
+                onToggleLogPayment={guardedToggleLogPayment}
+                onDeleteLog={guardedDeleteLog}
                 onRequestUnlock={() => setAccessModalOpen(true)}
               />
             )}

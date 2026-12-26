@@ -176,6 +176,137 @@ service cloud.firestore {
         isValidId(data.lastProofId);
     }
 
+    function isValidWorkerStatus(val) {
+      return val is string && val in ['aktif', 'nonaktif', 'dihapus'];
+    }
+
+    function isVisibleWorkerStatus(val) {
+      return val is string && val in ['aktif', 'nonaktif'];
+    }
+
+    function isValidPieceworkJobStatus(val) {
+      return val is string && val in ['proses', 'selesai', 'dihapus'];
+    }
+
+    function isVisiblePieceworkJobStatus(val) {
+      return val is string && val in ['proses', 'selesai'];
+    }
+
+    function isValidPieceworkPaymentStatus(val) {
+      return val is string && val in ['belum_bayar', 'lunas'];
+    }
+
+    function isValidPieceworkWorker(data, workerId) {
+      return data.keys().hasAll([
+          'workerId',
+          'name',
+          'role',
+          'defaultRate',
+          'status',
+          'note',
+          'createdAt',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        data.keys().hasOnly([
+          'workerId',
+          'name',
+          'role',
+          'defaultRate',
+          'status',
+          'note',
+          'createdAt',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        isValidId(data.workerId) &&
+        data.workerId == workerId &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.role is string &&
+        data.role.size() <= 80 &&
+        data.defaultRate is int &&
+        data.defaultRate >= 0 &&
+        data.defaultRate <= 100000000 &&
+        isValidWorkerStatus(data.status) &&
+        data.note is string &&
+        data.note.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time &&
+        isValidId(data.lastProofId);
+    }
+
+    function isValidPieceworkLog(data, logId) {
+      return data.keys().hasAll([
+          'logId',
+          'workerId',
+          'workerName',
+          'jobType',
+          'description',
+          'dateIn',
+          'qtyIn',
+          'dateOut',
+          'qtyOut',
+          'unitPrice',
+          'paymentStatus',
+          'status',
+          'note',
+          'createdAt',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        data.keys().hasOnly([
+          'logId',
+          'workerId',
+          'workerName',
+          'jobType',
+          'description',
+          'dateIn',
+          'qtyIn',
+          'dateOut',
+          'qtyOut',
+          'unitPrice',
+          'paymentStatus',
+          'status',
+          'note',
+          'createdAt',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        isValidId(data.logId) &&
+        data.logId == logId &&
+        isValidId(data.workerId) &&
+        data.workerName is string &&
+        data.workerName.size() >= 1 &&
+        data.workerName.size() <= 120 &&
+        data.jobType is string &&
+        data.jobType.size() >= 1 &&
+        data.jobType.size() <= 120 &&
+        data.description is string &&
+        data.description.size() <= 200 &&
+        data.dateIn is string &&
+        data.dateIn.size() <= 20 &&
+        data.qtyIn is int &&
+        data.qtyIn >= 0 &&
+        data.qtyIn <= 100000 &&
+        data.dateOut is string &&
+        data.dateOut.size() <= 20 &&
+        data.qtyOut is int &&
+        data.qtyOut >= 0 &&
+        data.qtyOut <= 100000 &&
+        data.unitPrice is int &&
+        data.unitPrice >= 0 &&
+        data.unitPrice <= 100000000 &&
+        isValidPieceworkPaymentStatus(data.paymentStatus) &&
+        isValidPieceworkJobStatus(data.status) &&
+        data.note is string &&
+        data.note.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time &&
+        isValidId(data.lastProofId);
+    }
+
     // Shared school packing checklists: publicly readable, proof-gated writes
     match /school_checklists/{schoolId} {
       allow get: if isValidId(schoolId);
@@ -215,6 +346,63 @@ service cloud.firestore {
           'pic',
           'startDate',
           'targetDate',
+          'note',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow delete: if false;
+    }
+
+    // Shared piecework workers master list: publicly readable, proof-gated writes
+    match /piecework_workers/{workerId} {
+      allow get: if isValidId(workerId);
+      allow list: if isVisibleWorkerStatus(resource.data.status);
+      allow create: if isValidId(workerId) &&
+        isValidPieceworkWorker(incoming(), workerId) &&
+        incoming().createdAt == request.time &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow update: if isValidId(workerId) &&
+        isValidPieceworkWorker(incoming(), workerId) &&
+        incoming().workerId == existing().workerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'role',
+          'defaultRate',
+          'status',
+          'note',
+          'updatedAt',
+          'lastProofId'
+        ]) &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow delete: if false;
+    }
+
+    // Shared piecework in/out logs: publicly readable, proof-gated writes
+    match /piecework_logs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if isVisiblePieceworkJobStatus(resource.data.status);
+      allow create: if isValidId(logId) &&
+        isValidPieceworkLog(incoming(), logId) &&
+        incoming().createdAt == request.time &&
+        hasFreshWriteProof(incoming().lastProofId);
+      allow update: if isValidId(logId) &&
+        isValidPieceworkLog(incoming(), logId) &&
+        incoming().logId == existing().logId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'workerId',
+          'workerName',
+          'jobType',
+          'description',
+          'dateIn',
+          'qtyIn',
+          'dateOut',
+          'qtyOut',
+          'unitPrice',
+          'paymentStatus',
+          'status',
           'note',
           'updatedAt',
           'lastProofId'

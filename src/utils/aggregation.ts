@@ -453,3 +453,89 @@ export function exportProductionStagesToCsv(
   URL.revokeObjectURL(url);
 }
 
+export function exportPieceworkLogsToCsv(
+  logs: Array<{
+    dateIn: string;
+    dateOut: string;
+    workerName: string;
+    jobType: string;
+    description: string;
+    qtyIn: number;
+    qtyOut: number;
+    unitPrice: number;
+    status: string;
+    paymentStatus: string;
+    note: string;
+  }>
+): void {
+  const statusLabels: Record<string, string> = {
+    proses: 'Proses',
+    selesai: 'Selesai',
+  };
+  const payLabels: Record<string, string> = {
+    belum_bayar: 'Belum Bayar',
+    lunas: 'Lunas',
+  };
+
+  const headers = [
+    'No',
+    'Tanggal In',
+    'Tanggal Out',
+    'Nama Pekerja',
+    'Jenis Pekerjaan',
+    'Rincian / Batch',
+    'Qty In (pcs)',
+    'Qty Out (pcs)',
+    'Sisa (pcs)',
+    'Harga / pcs (Rp)',
+    'Total Upah Out (Rp)',
+    'Estimasi Total In (Rp)',
+    'Status Kerja',
+    'Status Pembayaran',
+    'Catatan',
+  ];
+
+  const rows = logs.map((log, idx) => {
+    const qtyIn = Math.max(0, log.qtyIn);
+    const qtyOut = Math.max(0, log.qtyOut);
+    const remaining = Math.max(0, qtyIn - qtyOut);
+    const unitPrice = Math.max(0, log.unitPrice);
+    return [
+      idx + 1,
+      log.dateIn || '',
+      log.dateOut || '',
+      log.workerName,
+      log.jobType,
+      log.description || '',
+      qtyIn,
+      qtyOut,
+      remaining,
+      unitPrice,
+      qtyOut * unitPrice,
+      qtyIn * unitPrice,
+      statusLabels[log.status] || log.status,
+      payLabels[log.paymentStatus] || log.paymentStatus,
+      log.note || '',
+    ];
+  });
+
+  const csvContent =
+    '\uFEFF' +
+    [headers, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `pekerja-borongan-seragam-paud-${new Date()
+    .toISOString()
+    .slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+

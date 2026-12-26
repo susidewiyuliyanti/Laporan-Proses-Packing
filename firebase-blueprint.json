@@ -177,6 +177,191 @@
         "updatedAt",
         "lastProofId"
       ]
+    },
+    "PieceworkWorker": {
+      "title": "PieceworkWorker",
+      "description": "Master record for a piece-rate (borongan) garment worker.",
+      "type": "object",
+      "properties": {
+        "workerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique worker document identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Worker display name."
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Primary task or workshop section (e.g., Jahit, Obras, Cutting)."
+        },
+        "defaultRate": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000,
+          "description": "Default piece-rate price per pcs in IDR."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "nonaktif", "dihapus"],
+          "description": "Worker status (dihapus is used for proof-gated soft deletion)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional operational note for the worker."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the worker record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "lastProofId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Fresh atomic write proof document ID created in the same batch."
+        }
+      },
+      "required": [
+        "workerId",
+        "name",
+        "role",
+        "defaultRate",
+        "status",
+        "note",
+        "createdAt",
+        "updatedAt",
+        "lastProofId"
+      ]
+    },
+    "PieceworkLog": {
+      "title": "PieceworkLog",
+      "description": "In/out work assignment and piece-rate pricing log for a worker.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique log document identifier."
+        },
+        "workerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference ID of the assigned piecework worker."
+        },
+        "workerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Worker display name snapshot."
+        },
+        "jobType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Type of work assigned (e.g., Jahit, Obras, Cutting, Sablon)."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional batch, size, or school reference details."
+        },
+        "dateIn": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Date work was handed out / taken (YYYY-MM-DD)."
+        },
+        "qtyIn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Quantity of garments handed out (in pcs)."
+        },
+        "dateOut": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Date completed work was returned (YYYY-MM-DD or empty)."
+        },
+        "qtyOut": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Quantity of completed garments returned (in pcs)."
+        },
+        "unitPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000,
+          "description": "Piece-rate price per pcs in IDR."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["belum_bayar", "lunas"],
+          "description": "Payment status for the returned quantity."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proses", "selesai", "dihapus"],
+          "description": "Work status (dihapus is used for proof-gated soft deletion)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional notes or quality remarks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the log record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "lastProofId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Fresh atomic write proof document ID created in the same batch."
+        }
+      },
+      "required": [
+        "logId",
+        "workerId",
+        "workerName",
+        "jobType",
+        "description",
+        "dateIn",
+        "qtyIn",
+        "dateOut",
+        "qtyOut",
+        "unitPrice",
+        "paymentStatus",
+        "status",
+        "note",
+        "createdAt",
+        "updatedAt",
+        "lastProofId"
+      ]
     }
   },
   "firestore": {
@@ -187,6 +372,14 @@
     "/production_stages/{stageId}": {
       "schema": { "$ref": "#/entities/ProductionStage" },
       "description": "Publicly readable, proof-gated garment production monitoring stages (7 stages total)."
+    },
+    "/piecework_workers/{workerId}": {
+      "schema": { "$ref": "#/entities/PieceworkWorker" },
+      "description": "Publicly readable, proof-gated master list of piece-rate garment workers."
+    },
+    "/piecework_logs/{logId}": {
+      "schema": { "$ref": "#/entities/PieceworkLog" },
+      "description": "Publicly readable, proof-gated in/out work logs and piece-rate pricing records."
     },
     "/sync_guard/{guardId}": {
       "schema": { "$ref": "#/entities/SyncGuard" },
